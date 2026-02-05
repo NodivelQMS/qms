@@ -1,0 +1,1015 @@
+openapi: 3.0.3
+info:
+  title: KYS Belge Cekirdegi - Prosedur API
+  version: 1.0.0
+  description: |
+    Turkce terimler, turkce karakter kullanmadan. Prosedur ilk dokuman tipidir.
+servers:
+  - url: /api/v1
+tags:
+  - name: prosedur
+  - name: admin
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Hata:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  field: { type: string }
+                  issue: { type: string }
+          required: [code, message]
+      required: [error]
+    BelgeTipi:
+      type: string
+      enum: [prosedur]
+    GizlilikDerecesi:
+      type: string
+      enum: [herkese_acik, kurum_ici, gizli, cok_gizli]
+    SurumDurum:
+      type: string
+      enum: [taslak, kontrolde, onay_bekliyor, onayli, iade_edildi, yururlukten_kaldirildi]
+    ProsedurBolumKodu:
+      type: string
+      enum: [amac, kapsam, tanimlar, sorumluluklar, uygulama, ilgili_kayitlar, ekler]
+
+    ProsedurOzet:
+      type: object
+      properties:
+        id: { type: string }
+        kod: { type: string, nullable: true, description: "Onayda otomatik atanir (PR-0001)." }
+        baslik: { type: string }
+        belge_tipi: { $ref: "#/components/schemas/BelgeTipi" }
+        gizlilik_derecesi: { $ref: "#/components/schemas/GizlilikDerecesi" }
+        birim: { type: string, nullable: true }
+        aktif_mi: { type: boolean }
+        gecerli_surum:
+          type: object
+          properties:
+            id: { type: string }
+            revizyon_no: { type: integer }
+            durum: { $ref: "#/components/schemas/SurumDurum" }
+            son_islem_tarihi: { type: string, format: date-time }
+          required: [id, revizyon_no, durum]
+      required: [id, baslik, belge_tipi, gizlilik_derecesi, aktif_mi]
+
+    ProsedurListe:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ProsedurOzet" }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+      required: [items, page, page_size, total]
+
+    Prosedur:
+      type: object
+      properties:
+        id: { type: string }
+        kod: { type: string, nullable: true }
+        baslik: { type: string }
+        belge_tipi: { $ref: "#/components/schemas/BelgeTipi" }
+        gizlilik_derecesi: { $ref: "#/components/schemas/GizlilikDerecesi" }
+        birim: { type: string, nullable: true }
+        aciklama: { type: string, nullable: true }
+        aktif_mi: { type: boolean }
+        olusturan_id: { type: string, nullable: true }
+        olusturma_tarihi: { type: string, format: date-time }
+        gecerli_surum_id: { type: string, nullable: true }
+      required: [id, baslik, belge_tipi, gizlilik_derecesi, aktif_mi, olusturma_tarihi]
+
+    ProsedurOlusturRequest:
+      type: object
+      properties:
+        baslik: { type: string }
+        gizlilik_derecesi: { $ref: "#/components/schemas/GizlilikDerecesi" }
+        birim: { type: string, nullable: true }
+        aciklama: { type: string, nullable: true }
+      required: [baslik, gizlilik_derecesi]
+
+    ProsedurGuncelleRequest:
+      type: object
+      properties:
+        baslik: { type: string }
+        gizlilik_derecesi: { $ref: "#/components/schemas/GizlilikDerecesi" }
+        birim: { type: string, nullable: true }
+        aciklama: { type: string, nullable: true }
+      additionalProperties: false
+
+    ProsedurSurum:
+      type: object
+      properties:
+        id: { type: string }
+        prosedur_id: { type: string }
+        revizyon_no: { type: integer }
+        durum: { $ref: "#/components/schemas/SurumDurum" }
+        degisiklik_ozeti: { type: string, nullable: true }
+        hazirlayan_id: { type: string }
+        kontrol_eden_id: { type: string }
+        onaylayan_id: { type: string }
+        hazirlayan_tarihi: { type: string, format: date-time, nullable: true }
+        kontrol_tarihi: { type: string, format: date-time, nullable: true }
+        onay_tarihi: { type: string, format: date-time, nullable: true }
+        yururluk_tarihi: { type: string, format: date-time, nullable: true }
+      required: [id, prosedur_id, revizyon_no, durum, hazirlayan_id, kontrol_eden_id, onaylayan_id]
+
+    ProsedurSurumListe:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ProsedurSurum" }
+      required: [items]
+
+    ProsedurSurumOlusturRequest:
+      type: object
+      properties:
+        revizyon_no: { type: integer, description: "Ilk surum icin 0 gonderin." }
+        hazirlayan_id: { type: string }
+        kontrol_eden_id: { type: string }
+        onaylayan_id: { type: string }
+      required: [revizyon_no, hazirlayan_id, kontrol_eden_id, onaylayan_id]
+
+    ProsedurBolum:
+      type: object
+      properties:
+        id: { type: string }
+        belge_surum_id: { type: string }
+        bolum_kodu: { $ref: "#/components/schemas/ProsedurBolumKodu" }
+        icerik_html: { type: string, nullable: true }
+        son_guncelleyen_id: { type: string, nullable: true }
+        son_guncelleme_tarihi: { type: string, format: date-time, nullable: true }
+      required: [id, bolum_kodu]
+
+    ProsedurBolumListe:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ProsedurBolum" }
+      required: [items]
+
+    ProsedurBolumGuncelleRequest:
+      type: object
+      properties:
+        icerik_html: { type: string }
+      required: [icerik_html]
+
+    AksiyonNotRequest:
+      type: object
+      properties:
+        not: { type: string }
+      additionalProperties: false
+
+    IadeEtRequest:
+      type: object
+      properties:
+        not: { type: string, description: "Zorunlu yorum" }
+      required: [not]
+
+    AksiyonDurumResponse:
+      type: object
+      properties:
+        durum: { $ref: "#/components/schemas/SurumDurum" }
+        kontrol_tarihi: { type: string, format: date-time, nullable: true }
+        onay_tarihi: { type: string, format: date-time, nullable: true }
+      required: [durum]
+
+    OnaylaResponse:
+      type: object
+      properties:
+        durum: { $ref: "#/components/schemas/SurumDurum" }
+        onay_tarihi: { type: string, format: date-time }
+        prosedur:
+          type: object
+          properties:
+            id: { type: string }
+            kod: { type: string, description: "Onay aninda otomatik atanir (PR-0001)." }
+          required: [id, kod]
+      required: [durum, onay_tarihi, prosedur]
+
+    RevizyonOlusturRequest:
+      type: object
+      properties:
+        hazirlayan_id: { type: string }
+        kontrol_eden_id: { type: string }
+        onaylayan_id: { type: string }
+        degisiklik_ozeti: { type: string }
+      required: [hazirlayan_id, kontrol_eden_id, onaylayan_id, degisiklik_ozeti]
+
+    RevizyonOlusturResponse:
+      type: object
+      properties:
+        id: { type: string }
+        revizyon_no: { type: integer }
+        durum: { $ref: "#/components/schemas/SurumDurum" }
+        kopyalandi_mi: { type: boolean }
+      required: [id, revizyon_no, durum, kopyalandi_mi]
+
+    YururluktenKaldirResponse:
+      type: object
+      properties:
+        aktif_mi: { type: boolean }
+      required: [aktif_mi]
+
+    IslemGecmisiKayit:
+      type: object
+      properties:
+        id: { type: string }
+        tarih: { type: string, format: date-time }
+        kullanici_id: { type: string }
+        aksiyon: { type: string }
+        onceki_durum: { $ref: "#/components/schemas/SurumDurum", nullable: true }
+        yeni_durum: { $ref: "#/components/schemas/SurumDurum", nullable: true }
+        not: { type: string, nullable: true }
+      required: [id, tarih, kullanici_id, aksiyon]
+
+    IslemGecmisiListe:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/IslemGecmisiKayit" }
+      required: [items]
+
+    # Admin - Unvan
+    Unvan:
+      type: object
+      properties:
+        id: { type: string }
+        kod: { type: string, description: "turkce karaktersiz, or: kalite_muhendisi" }
+        ad: { type: string, description: "Gorunen ad, or: Kalite Muhendisi" }
+        aktif_mi: { type: boolean }
+        aciklama: { type: string, nullable: true }
+      required: [id, kod, ad, aktif_mi]
+
+    UnvanOlusturRequest:
+      type: object
+      properties:
+        kod: { type: string }
+        ad: { type: string }
+        aktif_mi: { type: boolean, default: true }
+        aciklama: { type: string, nullable: true }
+      required: [kod, ad]
+
+    UnvanListe:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Unvan" }
+      required: [items]
+
+    UnvanGizlilikYetkisi:
+      type: object
+      properties:
+        gizlilik_derecesi: { $ref: "#/components/schemas/GizlilikDerecesi" }
+        goruntuleyebilir_mi: { type: boolean }
+      required: [gizlilik_derecesi, goruntuleyebilir_mi]
+
+    UnvanGizlilikYetkileriPut:
+      type: object
+      properties:
+        izinler:
+          type: array
+          items: { $ref: "#/components/schemas/UnvanGizlilikYetkisi" }
+      required: [izinler]
+
+    AkisRolu:
+      type: string
+      enum: [hazirlayan, kontrol_eden, onaylayan]
+
+    UnvanAkisYetkisi:
+      type: object
+      properties:
+        akis_rolu: { $ref: "#/components/schemas/AkisRolu" }
+        yetkili_mi: { type: boolean }
+      required: [akis_rolu, yetkili_mi]
+
+    UnvanAkisYetkileriPut:
+      type: object
+      properties:
+        yetkiler:
+          type: array
+          items: { $ref: "#/components/schemas/UnvanAkisYetkisi" }
+      required: [yetkiler]
+
+    BelgeAksiyon:
+      type: string
+      enum: [kontrole_gonder, onaya_gonder, onayla, iade_et, revizyon_olustur, yururlukten_kaldir]
+
+    UnvanBelgeYetkisi:
+      type: object
+      properties:
+        aksiyon: { $ref: "#/components/schemas/BelgeAksiyon" }
+        yetkili_mi: { type: boolean }
+      required: [aksiyon, yetkili_mi]
+
+    UnvanBelgeYetkileriPut:
+      type: object
+      properties:
+        yetkiler:
+          type: array
+          items: { $ref: "#/components/schemas/UnvanBelgeYetkisi" }
+      required: [yetkiler]
+
+    BelgeSayac:
+      type: object
+      properties:
+        belge_tipi: { $ref: "#/components/schemas/BelgeTipi" }
+        prefix: { type: string, example: "PR-" }
+        son_numara: { type: integer }
+      required: [belge_tipi, prefix, son_numara]
+
+  responses:
+    Yetkisiz:
+      description: Yetkisiz
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Hata" }
+    Bulunamadi:
+      description: Bulunamadi
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Hata" }
+security:
+  - bearerAuth: []
+
+paths:
+  /prosedurler:
+    get:
+      tags: [prosedur]
+      summary: Prosedur listele
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string }
+          description: "Kod veya baslik arama"
+        - in: query
+          name: durum
+          schema: { $ref: "#/components/schemas/SurumDurum" }
+        - in: query
+          name: gizlilik_derecesi
+          schema: { $ref: "#/components/schemas/GizlilikDerecesi" }
+        - in: query
+          name: birim
+          schema: { type: string }
+        - in: query
+          name: sahip_id
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: page_size
+          schema: { type: integer, default: 20 }
+        - in: query
+          name: sort
+          schema: { type: string }
+          description: "Or: -son_islem_tarihi"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProsedurListe" }
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+
+    post:
+      tags: [prosedur]
+      summary: Prosedur olustur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProsedurOlusturRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Prosedur" }
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Hata" }
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+
+  /prosedurler/{prosedur_id}:
+    get:
+      tags: [prosedur]
+      summary: Prosedur detay
+      parameters:
+        - in: path
+          name: prosedur_id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Prosedur" }
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+        "404": { $ref: "#/components/responses/Bulunamadi" }
+
+    patch:
+      tags: [prosedur]
+      summary: Prosedur guncelle
+      parameters:
+        - in: path
+          name: prosedur_id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProsedurGuncelleRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Prosedur" }
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Hata" }
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+        "404": { $ref: "#/components/responses/Bulunamadi" }
+
+  /prosedurler/{prosedur_id}/surumler:
+    get:
+      tags: [prosedur]
+      summary: Prosedur surumlerini listele
+      parameters:
+        - in: path
+          name: prosedur_id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProsedurSurumListe" }
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+        "404": { $ref: "#/components/responses/Bulunamadi" }
+
+    post:
+      tags: [prosedur]
+      summary: Ilk surumu baslat (R0) ve akis atamalari
+      parameters:
+        - in: path
+          name: prosedur_id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProsedurSurumOlusturRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ProsedurSurum"
+                  - type: object
+                    properties:
+                      bolumler:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: string }
+                            bolum_kodu: { $ref: "#/components/schemas/ProsedurBolumKodu" }
+                          required: [id, bolum_kodu]
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Hata" }
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+        "404": { $ref: "#/components/responses/Bulunamadi" }
+
+  /prosedur_surumler/{surum_id}:
+    get:
+      tags: [prosedur]
+      summary: Surum detay
+      parameters:
+        - in: path
+          name: surum_id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProsedurSurum" }
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+        "404": { $ref: "#/components/responses/Bulunamadi" }
+
+    patch:
+      tags: [prosedur]
+      summary: Surum alanlarini guncelle (degisiklik_ozeti vb.)
+      parameters:
+        - in: path
+          name: surum_id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                degisiklik_ozeti: { type: string }
+              additionalProperties: false
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProsedurSurum" }
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Hata" }
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+        "404": { $ref: "#/components/responses/Bulunamadi" }
+
+  /prosedur_surumler/{surum_id}/bolumler:
+    get:
+      tags: [prosedur]
+      summary: Surum bolumlerini getir
+      parameters:
+        - in: path
+          name: surum_id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProsedurBolumListe" }
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+        "404": { $ref: "#/components/responses/Bulunamadi" }
+
+  /prosedur_bolumler/{bolum_id}:
+    patch:
+      tags: [prosedur]
+      summary: Tek bolum icerigini guncelle (HTML)
+      parameters:
+        - in: path
+          name: bolum_id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProsedurBolumGuncelleRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProsedurBolum" }
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Hata" }
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+        "404": { $ref: "#/components/responses/Bulunamadi" }
+
+  /prosedur_surumler/{surum_id}/aksiyon/kontrole_gonder:
+    post:
+      tags: [prosedur]
+      summary: Kontrole gonder
+      parameters:
+        - in: path
+          name: surum_id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AksiyonNotRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AksiyonDurumResponse" }
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+        "404": { $ref: "#/components/responses/Bulunamadi" }
+
+  /prosedur_surumler/{surum_id}/aksiyon/iade_et:
+    post:
+      tags: [prosedur]
+      summary: Iade et (yorum zorunlu)
+      parameters:
+        - in: path
+          name: surum_id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IadeEtRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AksiyonDurumResponse" }
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Hata" }
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+        "404": { $ref: "#/components/responses/Bulunamadi" }
+
+  /prosedur_surumler/{surum_id}/aksiyon/onaya_gonder:
+    post:
+      tags: [prosedur]
+      summary: Onaya gonder
+      parameters:
+        - in: path
+          name: surum_id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AksiyonDurumResponse" }
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+        "404": { $ref: "#/components/responses/Bulunamadi" }
+
+  /prosedur_surumler/{surum_id}/aksiyon/onayla:
+    post:
+      tags: [prosedur]
+      summary: Onayla (kod otomatik atanir)
+      parameters:
+        - in: path
+          name: surum_id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AksiyonNotRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OnaylaResponse" }
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+        "404": { $ref: "#/components/responses/Bulunamadi" }
+
+  /prosedurler/{prosedur_id}/aksiyon/revizyon_olustur:
+    post:
+      tags: [prosedur]
+      summary: Onayli prosedurden yeni revizyon taslagi olustur
+      parameters:
+        - in: path
+          name: prosedur_id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RevizyonOlusturRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RevizyonOlusturResponse" }
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Hata" }
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+        "404": { $ref: "#/components/responses/Bulunamadi" }
+
+  /prosedurler/{prosedur_id}/aksiyon/yururlukten_kaldir:
+    post:
+      tags: [prosedur]
+      summary: Proseduru yururlukten kaldir (aktif_mi=false)
+      parameters:
+        - in: path
+          name: prosedur_id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AksiyonNotRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/YururluktenKaldirResponse" }
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+        "404": { $ref: "#/components/responses/Bulunamadi" }
+
+  /prosedurler/{prosedur_id}/islem_gecmisi:
+    get:
+      tags: [prosedur]
+      summary: Prosedur islem gecmisi (audit)
+      parameters:
+        - in: path
+          name: prosedur_id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IslemGecmisiListe" }
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+        "404": { $ref: "#/components/responses/Bulunamadi" }
+
+  # Admin endpoints
+  /unvanlar:
+    get:
+      tags: [admin]
+      summary: Unvanlari listele
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UnvanListe" }
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+
+    post:
+      tags: [admin]
+      summary: Unvan olustur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UnvanOlusturRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Unvan" }
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Hata" }
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+
+  /unvanlar/{unvan_id}/gizlilik_yetkileri:
+    get:
+      tags: [admin]
+      summary: Unvan gizlilik yetkilerini getir
+      parameters:
+        - in: path
+          name: unvan_id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  izinler:
+                    type: array
+                    items: { $ref: "#/components/schemas/UnvanGizlilikYetkisi" }
+                required: [izinler]
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+        "404": { $ref: "#/components/responses/Bulunamadi" }
+
+    put:
+      tags: [admin]
+      summary: Unvan gizlilik yetkilerini guncelle
+      parameters:
+        - in: path
+          name: unvan_id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UnvanGizlilikYetkileriPut" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UnvanGizlilikYetkileriPut" }
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Hata" }
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+        "404": { $ref: "#/components/responses/Bulunamadi" }
+
+  /unvanlar/{unvan_id}/akis_yetkileri:
+    get:
+      tags: [admin]
+      summary: Unvan akis yetkilerini getir
+      parameters:
+        - in: path
+          name: unvan_id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  yetkiler:
+                    type: array
+                    items: { $ref: "#/components/schemas/UnvanAkisYetkisi" }
+                required: [yetkiler]
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+        "404": { $ref: "#/components/responses/Bulunamadi" }
+
+    put:
+      tags: [admin]
+      summary: Unvan akis yetkilerini guncelle
+      parameters:
+        - in: path
+          name: unvan_id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UnvanAkisYetkileriPut" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UnvanAkisYetkileriPut" }
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Hata" }
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+        "404": { $ref: "#/components/responses/Bulunamadi" }
+
+  /unvanlar/{unvan_id}/belge_yetkileri:
+    get:
+      tags: [admin]
+      summary: Unvan belge aksiyon yetkilerini getir (belge_tipi=prosedur)
+      parameters:
+        - in: path
+          name: unvan_id
+          required: true
+          schema: { type: string }
+        - in: query
+          name: belge_tipi
+          required: true
+          schema: { $ref: "#/components/schemas/BelgeTipi" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  yetkiler:
+                    type: array
+                    items: { $ref: "#/components/schemas/UnvanBelgeYetkisi" }
+                required: [yetkiler]
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+        "404": { $ref: "#/components/responses/Bulunamadi" }
+
+    put:
+      tags: [admin]
+      summary: Unvan belge aksiyon yetkilerini guncelle
+      parameters:
+        - in: path
+          name: unvan_id
+          required: true
+          schema: { type: string }
+        - in: query
+          name: belge_tipi
+          required: true
+          schema: { $ref: "#/components/schemas/BelgeTipi" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UnvanBelgeYetkileriPut" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UnvanBelgeYetkileriPut" }
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Hata" }
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+        "404": { $ref: "#/components/responses/Bulunamadi" }
+
+  /belge_sayaclari:
+    get:
+      tags: [admin]
+      summary: Belge sayaclarini getir (belge_tipi=prosedur)
+      parameters:
+        - in: query
+          name: belge_tipi
+          required: true
+          schema: { $ref: "#/components/schemas/BelgeTipi" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BelgeSayac" }
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+
+  /belge_sayaclari/{belge_tipi}:
+    put:
+      tags: [admin]
+      summary: Belge sayacini guncelle (kurulum/duzeltme)
+      parameters:
+        - in: path
+          name: belge_tipi
+          required: true
+          schema: { $ref: "#/components/schemas/BelgeTipi" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                prefix: { type: string }
+                son_numara: { type: integer }
+              required: [prefix, son_numara]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BelgeSayac" }
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Hata" }
+        "401": { $ref: "#/components/responses/Yetkisiz" }
+
